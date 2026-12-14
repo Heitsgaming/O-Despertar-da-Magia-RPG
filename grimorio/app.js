@@ -1,6 +1,12 @@
-// Grimório — telas e navegação (protótipo 6, 14/12/2026)
+// Grimório — telas e navegação (protótipo 7, 14/12/2026)
 "use strict";
 const CHAVE="grimorio.v1", CHAVE_RASC="grimorio.rascunho";
+const VERSAO="7"; // subir a cada atualização publicada; o build gera grimorio/versao.txt com este número
+// ícones das classes: grimorio/classes-<tema>.png, 24 x 24 cada, nesta ordem
+const ORDEM_ICONES=["Mago","Bardo","Bruxo","Clérigo","Druida","Feiticeiro","Guardião","Paladino","Bárbaro","Guerreiro"];
+function temaDaMesa(id){ const m=MESAS.find(x=>x.id===id); return m?m.tema:"trevas"; }
+function icCls(cls, grande, tema){ const i=ORDEM_ICONES.indexOf(cls); if (i<0) return "";
+  return `<span class="ic-cls${grande?" g":""}${tema?" t-"+tema:""}" style="--i:${i}" aria-hidden="true"></span>`; }
 let D = {perfis:{}, ordem:[], ultimaAbertura:0, dicaVista:false};
 const S = {tela:"perfis", params:{}, pilha:[], modal:null, desfazer:null, filtros:{}, aba:"prep", renderEm:0, travado:false, novaSessao:false, perguntouAtiva:{}, falha:null, sujo:false};
 
@@ -258,7 +264,7 @@ function grupos(ps){ const ids=[...MESAS.map(m=>m.id)]; ps.forEach(p=>{ if (!ids
 T.perfis=()=>{
   const todos=D.ordem.map(id=>D.perfis[id]).filter(Boolean);
   const meus=todos.filter(p=>!p.mesa), mesa=todos.filter(p=>p.mesa);
-  const linha=(p)=>`<button class="row" data-a="abrir" data-id="${p.id}"><span class="lv">${nivelTotal(p)}</span><span class="meio"><span class="nome">${h(p.nome||"Sem nome")}</span><span class="tg"><span>${h(descClasses(p))}</span>${p.mesa?`<span>recebido ${dtc(p.mesa.recebido)}</span>`:`<span class="marca" style="--cor-mesa:${corMesa(p.campanha)||"var(--apagado)"}">${h(nomeMesa(p.campanha))}</span>`}</span></span></button>`;
+  const linha=(p)=>`<button class="row" data-a="abrir" data-id="${p.id}">${p.classes&&p.classes[0]?icCls(p.classes[0].cls,true,temaDaMesa(p.campanha)):`<span class="lv">${nivelTotal(p)}</span>`}<span class="meio"><span class="nome">${h(p.nome||"Sem nome")}</span><span class="tg"><span>${h(descClasses(p))}</span>${p.mesa?`<span>recebido ${dtc(p.mesa.recebido)}</span>`:`<span class="marca" style="--cor-mesa:${corMesa(p.campanha)||"var(--apagado)"}">${h(nomeMesa(p.campanha))}</span>`}</span></span></button>`;
   const cab=`<div class="topo"><div class="tit"><span class="logo">Grimório</span><span class="apoio peq">Quem é você?</span></div></div>`;
   const inst=!instalado()?`<button class="btn sec" data-a="ver-dica">${pedidoInstalar?"Instalar o Grimório no celular":"Instalar no celular"}</button>`:"";
   const avIOS=ehIOS()&&!instalado()?`<div class="aviso verm">No iPhone, sem instalar, o Safari pode apagar os perfis se o Grimório ficar 7 dias sem ser aberto. Instale (botão abaixo) e mande o perfil para o mestre.</div>`:"";
@@ -289,7 +295,7 @@ T.c1=()=>{
   const r=S.r, ed=S.params.edicao;
   const classes=Object.keys(CLASSES);
   const blocoClasse=(c,ix)=>`<div class="mold col"><div class="lin" style="align-items:center"><span class="sc">${ix===0?"Classe":"2ª classe"}</span>${ix>0?`<button class="mini-btn" data-a="c-tirar" data-ix="${ix}" style="flex:none">Tirar</button>`:""}</div>
-   <div class="grade">${classes.map(k=>`<button class="chip ${c.cls===k?"on":""}" data-a="c-cls" data-ix="${ix}" data-v="${k}" ${ed?"disabled":""}>${k}</button>`).join("")}</div>
+   <div class="grade">${classes.map(k=>`<button class="chip ${c.cls===k?"on":""}" data-a="c-cls" data-ix="${ix}" data-v="${k}" ${ed?"disabled":""}>${icCls(k)}<span>${k}</span></button>`).join("")}</div>
    ${CLASSES[c.cls].tipo==="nenhum"?`<span class="apoio peq">${c.cls} não conjura (só a Trilha do Coração Selvagem tem 2 rituais; fica para a próxima versão).</span>`:""}
    <div class="lin" style="align-items:center"><span>Nível</span><button class="mini-btn" data-a="c-niv" data-ix="${ix}" data-d="-1" style="flex:none" ${ed?"disabled":""}>−</button><b style="flex:none;font-size:20px;min-width:30px;text-align:center">${c.nivel}</b><button class="mini-btn" data-a="c-niv" data-ix="${ix}" data-d="1" style="flex:none" ${ed?"disabled":""}>+</button></div>
    ${c.nivel>=3&&SUBCLASSES[c.cls]?`<div class="campo"><label>Subclasse</label><select data-a="c-sub" data-ix="${ix}"><option value="">Ainda não sei</option>${SUBCLASSES[c.cls].map(s=>`<option ${c.sub===s?"selected":""}>${s}</option>`).join("")}</select></div>`:""}</div>`;
@@ -422,7 +428,7 @@ T.painel=()=>{
       + filtrar(p, MAGIAS.filter(m=>m.k.includes(cls)&&m.c<=mx).map(m=>({i:m.i,selo:cls,tipoSelo:"classe",dono:cls,linha:escolhidas(p,cls+":p").includes(m.i)||escolhidas(p,cls+":t").includes(m.i)?"preparada":""}))).map(o=>linhaMagia(p,o)).join(""); }
   const exp = !p.mesa && p.ver>(p.verExportada||0) && (Date.now()-(p.exportadoEm||p.criado)) > 7*DIAS;
   const nf=Object.keys(S.filtros).length;
-  return `<div class="horizonte" role="img" aria-label="Grimório: pôr do sol sobre o delta"></div><div class="topo"><button class="bq sangue" data-a="voltar" aria-label="Trocar de perfil">${ic("perfil",22)}</button>
+  return `<div class="horizonte" role="img" aria-label="Grimório: pôr do sol sobre o delta"></div><div class="topo"><button class="bq sangue cls" data-a="voltar" aria-label="Trocar de perfil">${p.classes[0]?icCls(p.classes[0].cls,true):ic("perfil",22)}</button>
    <div class="tit"><h1>${h(p.nome||"Sem nome")}</h1><span class="apoio peq">${h(descClasses(p))}${p.especie?" · "+h(p.especieOpcao||p.especie):""}${p.antecedente?" · "+h(p.antecedente):""}</span><span class="ouro peq" style="font-weight:700">${cdsTexto(p)}</span></div>
    <button class="bq ouro" data-a="subir" aria-label="Subir de nível">${ic("subir",20)}</button></div>
   <div class="col">
@@ -675,7 +681,7 @@ function render(){
     <button class="btn prin" data-a="falha-exp">Exportar todos os perfis</button><button class="btn" data-a="falha-copiar">Copiar o erro</button><button class="btn sec" data-a="falha-ok">Tentar continuar</button><pre>${h(S.falha)}</pre></div>`; return; }
   document.documentElement.dataset.tema=temaAtual();
   const fn=T[S.tela]||T.perfis;
-  app.innerHTML = fn() + htmlModal() + htmlToast();
+  app.innerHTML = (S.novaVersao?`<button class="nova-versao" data-a="atualizar-app">Nova versão do Grimório · toque para atualizar</button>`:"") + fn() + (S.tela==="perfis"?`<div class="versao">Grimório · versão ${VERSAO}</div>`:"") + htmlModal() + htmlToast();
   const chave=S.tela+"|"+(S.modal?1:0); if (chave!==S.ultimaChave){ S.renderEm=performance.now(); S.ultimaChave=chave; } S.travado=false;
   // "Ainda está ativa?" ao abrir numa noite nova
   const p=P();
@@ -688,6 +694,7 @@ function render(){
 
 // ---------- ações ----------
 const A={};
+A["atualizar-app"]=()=>{ location.reload(); };
 document.addEventListener("click",(e)=>{
   const el=e.target.closest("[data-a]"); if (!el || el.disabled) return;
   const a=el.dataset.a; if (el.tagName==="INPUT"||el.tagName==="SELECT") return;
@@ -930,6 +937,12 @@ A["apagar-perfil"]=()=>{ const p=P(); const nunca=p.ver>(p.verExportada||0);
 
 // ---------- início ----------
 carregar();
+// versão nova publicada com o app aberto: confere grimorio/versao.txt ao voltar para o app
+function conferirVersao(){ if (!navigator.onLine || location.protocol==="file:") return;
+  fetch("grimorio/versao.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{ t=(t||"").trim();
+    if (t && /^\d+$/.test(t) && +t>+VERSAO && !S.novaVersao){ S.novaVersao=true; render(); } }).catch(()=>{}); }
+document.addEventListener("visibilitychange",()=>{ if (document.visibilityState==="visible") conferirVersao(); });
+setTimeout(conferirVersao,4000);
 if ("serviceWorker" in navigator && window.isSecureContext && location.protocol!=="file:"){ try{ navigator.serviceWorker.register("grimorio-sw.js",{scope:"./grimorio"}).catch(()=>{}); }catch(e){} }
 { const m=RE_LINK.exec(LINK_DE_ENTRADA); if (m) setTimeout(()=>receber(m[1],m[2]),0);
   // iPhone no Safari, primeira vez: mostra como instalar (uma vez só)

@@ -123,3 +123,15 @@ h3{font-family:"Alegreya Sans SC",sans-serif;font-size:17px;margin:14px 0 6px;co
 [data-tema="delta"] .btn.prin{color:#1a0f08}
 [data-tema="delta"] .abas{border-bottom-color:var(--borda)}
 [data-tema="delta"] .q:not(.gasto):not(.criado):not(.pacto){box-shadow:inset 0 0 0 3px var(--fundo2),inset 0 -6px 0 0 #e8c9a8}
+
+/* ícones das classes (protótipo 7): sprite 24 x 24 por tema, fundo do quadrado = fundo2 (azul no Delta) */
+.ic-cls{display:inline-block;flex:none;width:24px;height:24px;vertical-align:middle;background:var(--fundo2) url("classes-trevas.png") calc(var(--i) * -24px) 0/240px 24px no-repeat;image-rendering:pixelated}
+.ic-cls.g{width:48px;height:48px;background-position:calc(var(--i) * -48px) 0;background-size:480px 48px;border:2px solid var(--borda);box-sizing:content-box}
+[data-tema="delta"] .ic-cls,.ic-cls.t-delta{background-image:url("classes-delta.png")}
+.ic-cls.t-delta{background-color:#0a1220} .ic-cls.t-trevas{background-image:url("classes-trevas.png");background-color:#0d0909}
+.chip .ic-cls{margin-right:6px}
+.chip:has(.ic-cls){display:flex;align-items:center;justify-content:center}
+.bq.cls{width:auto;height:auto;padding:0;border:0;background:none}
+.versao{text-align:center;color:var(--apagado);font-size:13px;margin-top:22px}
+.nova-versao{display:block;width:100%;margin:0 0 12px;padding:12px;background:var(--sangue);color:var(--texto);font-family:"Alegreya Sans SC",sans-serif;font-weight:700;text-align:center}
+[data-tema="delta"] .nova-versao{color:#1a0f08}
