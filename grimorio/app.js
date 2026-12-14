@@ -1,4 +1,4 @@
-// Grimório — telas e navegação (protótipo 2, 14/12/2026)
+// Grimório — telas e navegação (protótipo 3, 14/12/2026)
 "use strict";
 const CHAVE="grimorio.v1", CHAVE_RASC="grimorio.rascunho";
 let D = {perfis:{}, ordem:[], ultimaAbertura:0, dicaVista:false};
@@ -26,6 +26,15 @@ const ICON={
 };
 const ic=(n,s=20)=>`<svg viewBox="0 0 12 12" width="${s}" height="${s}" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="${ICON[n]||""}"/></svg>`;
 const ehAndroid=()=>/Android/i.test(navigator.userAgent);
+const ehIOS=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const dtc=(t)=>t?new Date(t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"?";
+// link do perfil: o perfil inteiro dentro do endereço, depois do # (não vai a servidor nenhum)
+function b64url(t){ const b=new TextEncoder().encode(t); let x=""; for (let i=0;i<b.length;i+=0x8000) x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(x).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+function deB64url(t){ t=t.replace(/-/g,"+").replace(/_/g,"/"); while (t.length%4) t+="="; const x=atob(t); const b=new Uint8Array(x.length); for (let i=0;i<x.length;i++) b[i]=x.charCodeAt(i); return new TextDecoder().decode(b); }
+const ENDERECO=()=>location.href.split("#")[0].split("?")[0];
+const RE_LINK=/#(mesa|perfil)=([A-Za-z0-9_-]+)/;
+function linkDoPerfil(p, tipo){ const c=clone(p); delete c.mesa; return ENDERECO()+"#"+tipo+"="+b64url(JSON.stringify({app:"Grimório", fmt:1, perfis:[c]})); }
+function mensagemMestre(p){ return `Grimório: ${p.nome||"Sem nome"} (${descClasses(p)})\nMestre, toque no link para guardar na sua mesa:\n${linkDoPerfil(p,"mesa")}`; }
 let pedidoInstalar=null; window.addEventListener("beforeinstallprompt",(e)=>{ e.preventDefault(); pedidoInstalar=e; if (S.tela==="perfis") render(); });
 const instalado=()=>window.navigator.standalone===true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
 
@@ -64,8 +73,12 @@ function sairDoFluxo(){
 }
 function fecharFluxo(){ S.sujo=false; if (FLUXOS[S.tela]==="criar"){ apagarRascunho(); if (S.params.edicao) { irPainel(); ir("personagem"); return; } irPerfis(); } else irPainel(); }
 function perguntarSair(){ modal({tit:"Sair sem salvar?", txt:"As escolhas deste passo ainda não foram gravadas.", ok:"Sair", okCls:"perigo", cancel:"Continuar", acao:()=>{ fecharModal(); fecharFluxo(); }}); }
-history.replaceState({g:0},""); history.pushState({g:1},"");
-window.addEventListener("popstate",()=>{
+const LINK_DE_ENTRADA=location.hash;
+history.replaceState({g:0},"",ENDERECO()); history.pushState({g:1},"");
+// link de perfil aberto com o Grimório já aberto: chega como mudança do # (o popstate dele é ignorado)
+window.addEventListener("hashchange",()=>{ const m=RE_LINK.exec(location.hash); if (!m) return; history.replaceState({g:1},"",ENDERECO()); receber(m[1],m[2]); });
+window.addEventListener("popstate",(e)=>{
+  if (e.state===null && RE_LINK.test(location.hash)) return;
   if (voltar()) history.pushState({g:1},"");
   else history.back();
 });
@@ -108,27 +121,65 @@ window.addEventListener("unhandledrejection",e=>falhou(e.reason&&(e.reason.stack
 
 // ---------- exportar / importar ----------
 function baixar(nome, obj){
-  const b=new Blob([JSON.stringify(obj,null,1)],{type:"application/json"});
+  const txt=JSON.stringify(obj,null,1);
+  // iPhone: baixar dentro do app instalado não funciona direito; abre o "Compartilhar" (Salvar em Arquivos, WhatsApp...)
+  if (ehIOS()){ try{ const f=new File([txt],nome,{type:"text/plain"}); if (navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f], title:nome}).catch(()=>{}); return "compartilhar"; } }catch(e){} }
+  const b=new Blob([txt],{type:"application/json"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=nome; document.body.appendChild(a); a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500);
+  return "baixar";
 }
 const slug=(s)=>String(s||"perfil").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").toLowerCase()||"perfil";
 function exportar(ids){
   const lista=ids.map(id=>D.perfis[id]).filter(Boolean);
-  baixar(lista.length===1?`grimorio-${slug(lista[0].nome)}.json`:"grimorio-perfis.json", {app:"Grimório", fmt:1, exportadoEm:new Date().toISOString(), perfis:lista});
-  const agora=Date.now(); lista.forEach(p=>{ p.exportadoEm=agora; p.verExportada=p.ver; salvar(p,{semVer:true}); });
-  S.msg = lista.length===1 ? "Arquivo do perfil baixado. Guarde-o fora do celular também (mande para você ou para o mestre)." : "Arquivo com todos os perfis baixado.";
+  const modo=baixar(lista.length===1?`grimorio-${slug(lista[0].nome)}.json`:"grimorio-perfis.json", {app:"Grimório", fmt:1, exportadoEm:new Date().toISOString(), perfis:lista});
+  lista.forEach(marcarExportado);
+  S.msg = modo==="compartilhar" ? "Escolha onde guardar o arquivo: Salvar em Arquivos, ou mande para você no WhatsApp."
+        : lista.length===1 ? "Arquivo do perfil baixado (pasta Downloads). Guarde-o fora do celular também (mande para você ou para o mestre)." : "Arquivo com todos os perfis baixado (pasta Downloads).";
   render();
 }
 function textoDoPerfil(ids){ return JSON.stringify({app:"Grimório", fmt:1, exportadoEm:new Date().toISOString(), perfis:ids.map(id=>D.perfis[id]).filter(Boolean)}); }
+function marcarExportado(p){ p.exportadoEm=Date.now(); p.verExportada=p.ver; salvar(p,{semVer:true}); }
+function perfisDoDado(dado){
+  const lista=(dado&&dado.app==="Grimório"&&Array.isArray(dado.perfis))?dado.perfis.filter(q=>q&&typeof q==="object"&&q.id&&Array.isArray(q.classes)):null;
+  if (!lista||!lista.length){ S.msg="Isso não é um perfil do Grimório."; render(); return null; }
+  if (dado.fmt>1){ S.msg="Esse perfil é de uma versão mais nova do Grimório. Atualize a página e tente de novo."; render(); return null; }
+  return lista;
+}
+// aceita o texto do perfil ({...}), o link do perfil ou a mensagem inteira do WhatsApp com o link dentro
 function importarTexto(t){
-  let dado; try{ dado=JSON.parse(t); }catch(e){ S.msg="Esse texto não é um perfil do Grimório. Copie o texto inteiro, do { ao }."; render(); return false; }
-  const lista=(dado&&dado.app==="Grimório"&&Array.isArray(dado.perfis))?dado.perfis:null;
-  if (!lista||!lista.length){ S.msg="Esse texto não é um perfil do Grimório."; render(); return false; }
-  if (dado.fmt>1){ S.msg="Esse perfil é de uma versão mais nova do Grimório. Atualize a página e tente de novo."; render(); return false; }
+  t=String(t||"").replace(/^\uFEFF/,"").trim();
+  const m=RE_LINK.exec(t); if (m) return receber(m[1],m[2]);
+  const ini=t.indexOf("{"), fim=t.lastIndexOf("}");
+  let dado; try{ dado=JSON.parse(ini>=0&&fim>ini?t.slice(ini,fim+1):t); }catch(e){ S.msg="Isso não é um perfil do Grimório. Copie o link (ou o texto) inteiro."; render(); return false; }
+  const lista=perfisDoDado(dado); if (!lista) return false;
   importarFila(lista.slice()); return true;
 }
+function receber(tipo, carga){
+  let dado; try{ dado=JSON.parse(deB64url(carga)); }catch(e){ S.msg="Esse link de perfil veio cortado. Peça para mandarem de novo."; render(); return false; }
+  const lista=perfisDoDado(dado); if (!lista) return false;
+  if (tipo==="mesa") receberNaMesa(lista.slice()); else importarFila(lista.slice().map(q=>{ delete q.mesa; return q; }));
+  return true;
+}
+// Perfis da mesa: o mestre guarda os personagens dos jogadores, separados dos dele
+function receberNaMesa(fila){
+  if (!fila.length){ render(); return; }
+  const q=fila.shift(); delete q.mesa; const ex=D.perfis[q.id];
+  const guardar=(x)=>{ x.mesa={recebido:Date.now(), alteradoJogador:q.alterado||0}; salvar(x,{semVer:true}); S.msg=`"${x.nome}" está nos Perfis da mesa.`; };
+  const seguir=()=>{ S.modal=null; receberNaMesa(fila); };
+  if (!ex){ modal({tit:"Guardar na sua mesa?", txt:`${q.nome||"Sem nome"} · ${descClasses(q)}`, sub:"Fica em Perfis da mesa, separado dos seus personagens.",
+    botoes:[{t:"Guardar na mesa", cls:"prin", fn:()=>{ guardar(q); seguir(); }}], cancel:"Agora não"}); return; }
+  if (!ex.mesa){ modal({tit:`"${q.nome}" é um perfil seu neste aparelho`, txt:"Ele foi criado ou importado como seu personagem.",
+    botoes:[{t:"Guardar uma cópia na mesa", cls:"prin", fn:()=>{ const c=clone(q); c.id=uid(); guardar(c); seguir(); }}], cancel:"Agora não"}); return; }
+  const antes=ex.mesa.alteradoJogador||0, agora=q.alterado||0;
+  if (agora===antes){ guardar(q); S.msg=`"${q.nome}" já estava atualizado na sua mesa.`; receberNaMesa(fila); return; }
+  const novo=agora>antes;
+  modal({tit:novo?`Atualizar "${q.nome}"?`:`Esse "${q.nome}" é mais antigo`, txt:`Na sua mesa: mudado pelo jogador em ${dtc(antes)}. O que chegou: mudado em ${dtc(agora)}.`,
+    sub:novo?"O que você mudou nele aqui será trocado pelo que chegou.":"O que está na sua mesa é mais novo que o que chegou.",
+    botoes:[{t:novo?"Atualizar":"Trocar mesmo assim", cls:novo?"prin":"perigo", fn:()=>{ guardar(q); seguir(); }}], cancel:"Manter o que está"});
+}
 function importarArquivo(file){
+  if (file.size>3*1024*1024){ S.msg="Esse arquivo é grande demais para ser um perfil do Grimório."; render(); return; }
   const fr=new FileReader();
   fr.onload=()=>{
     importarTexto(fr.result);
@@ -138,7 +189,7 @@ function importarArquivo(file){
 }
 function importarFila(fila){
   if (!fila.length){ render(); return; }
-  const q=fila.shift(); const dt=(t)=>t?new Date(t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"?";
+  const q=fila.shift(); const dt=dtc;
   const existe=D.perfis[q.id];
   if (!existe){ salvar(q,{semVer:true}); S.msg=`Perfil "${q.nome}" importado.`; importarFila(fila); return; }
   modal({tit:`"${q.nome}" já existe neste aparelho`, txt:`No aparelho: alterado em ${dt(existe.alterado)}. No arquivo: alterado em ${dt(q.alterado)}.`,
@@ -173,27 +224,34 @@ function cdsTexto(p){
 // ---------- telas ----------
 const T={};
 
-T.dica=()=>topo("Instalar no celular","Android")+`<div class="col">
+T.dica=()=>{
+  const and=`<div class="mold col"><b>Android (Chrome):</b>${pedidoInstalar?`<button class="btn prin" data-a="instalar">Instalar o Grimório</button><span class="apoio peq">Ou pelo menu:</span>`:""}<span>1. Abra o Grimório no Chrome.</span><span>2. Toque no menu ⋮ (canto de cima, à direita).</span><span>3. Toque em "Instalar app" ou "Adicionar à tela inicial".</span><span>4. Confirme. Depois, abra pelo ícone.</span></div>`;
+  const ios=`<div class="mold col"><b>iPhone (Safari):</b><span>1. Abra o Grimório no Safari.</span><span>2. Toque em Compartilhar (o quadrado com a seta para cima).</span><span>3. Role e toque em "Adicionar à Tela de Início".</span><span>4. Toque em Adicionar. Depois, abra pelo ícone.</span>
+   <span class="apoio peq">No iPhone, o Grimório instalado guarda os perfis separado do Safari. Já criou personagem no Safari? Lá: Personagem → Copiar o perfil. No Grimório instalado: Perfis → Colar perfil copiado.</span></div>`;
+  return topo("Instalar no celular","Android e iPhone")+`<div class="col">
 <p>Instalado, o Grimório abre pelo ícone, em tela cheia, sem a barra do navegador, e funciona sem internet depois da primeira vez.</p>
-${pedidoInstalar?`<button class="btn prin" data-a="instalar">Instalar o Grimório</button>`:""}
-<div class="mold col"><b>Pelo Chrome:</b><span>1. Abra o Grimório no Chrome.</span><span>2. Toque no menu ⋮ (canto de cima, à direita).</span><span>3. Toque em "Instalar app" ou "Adicionar à tela inicial".</span><span>4. Confirme. Depois, abra pelo ícone.</span></div>
-<p class="apoio peq">Os perfis ficam guardados no celular. Mesmo assim, exporte de vez em quando (tela Personagem): se limpar os dados do navegador ou trocar de celular, é o arquivo que salva você.</p></div>`;
-
-T.perfis=()=>{
-  const lista=D.ordem.map(id=>D.perfis[id]).filter(Boolean);
-  const cab=`<div class="topo"><div class="tit"><span class="logo">Grimório</span><span class="apoio peq">Quem é você?</span></div></div>`;
-  if (!lista.length) return cab+`<div class="vazio col"><span>Nenhum perfil neste aparelho.</span><span class="peq">Já tinha um? Carregue o arquivo que você exportou.</span></div>
-   <div class="col"><button class="btn prin" data-a="novo">${ic("mais",18)} Novo perfil</button><button class="btn" data-a="importar">Importar perfil (arquivo)</button><button class="btn sec" data-a="ir" data-v="colar">Colar perfil copiado</button>
-   ${!instalado()?`<button class="btn sec" data-a="ver-dica">Instalar no celular</button>`:""}</div>`;
-  return cab+`<div class="lista">${lista.map(p=>`<button class="row" data-a="abrir" data-id="${p.id}"><span class="lv">${nivelTotal(p)}</span><span class="meio"><span class="nome">${h(p.nome||"Sem nome")}</span><span class="tg">${h(descClasses(p))}</span></span></button>`).join("")}</div>
-  <div class="sp"></div><div class="col"><button class="btn prin" data-a="novo">${ic("mais",18)} Novo perfil</button>
-  <div class="lin"><button class="btn" data-a="importar">Importar perfil</button><button class="btn" data-a="exportar-todos">Exportar todos</button></div>
-  <button class="btn sec" data-a="ir" data-v="colar">Colar perfil copiado</button>
-  ${!instalado()?`<button class="btn sec" data-a="ver-dica">${pedidoInstalar?"Instalar o Grimório no celular":"Instalar no celular"}</button>`:""}</div>`;
+${ehIOS()?ios+and:and+ios}
+<p class="apoio peq">Os perfis ficam guardados no celular. Mesmo assim, mande para o mestre ou exporte de vez em quando (tela Personagem): se limpar os dados do navegador ou trocar de celular, é isso que salva você.</p></div>`;
 };
 
-T.colar=()=>topo("Colar perfil","o texto que você copiou do Grimório")+`<div class="col"><textarea data-a="colar-txt" rows="8" placeholder='Cole aqui o texto que começa com {"app":"Grimório"'></textarea>
-  <span class="apoio peq">Use quando não der para baixar o arquivo (no celular, ou dentro do Claude). No outro aparelho: Personagem → Copiar o perfil como texto.</span></div>
+T.perfis=()=>{
+  const todos=D.ordem.map(id=>D.perfis[id]).filter(Boolean);
+  const meus=todos.filter(p=>!p.mesa), mesa=todos.filter(p=>p.mesa);
+  const linha=(p)=>`<button class="row" data-a="abrir" data-id="${p.id}"><span class="lv">${nivelTotal(p)}</span><span class="meio"><span class="nome">${h(p.nome||"Sem nome")}</span><span class="tg"><span>${h(descClasses(p))}</span>${p.mesa?`<span>recebido ${dtc(p.mesa.recebido)}</span>`:""}</span></span></button>`;
+  const cab=`<div class="topo"><div class="tit"><span class="logo">Grimório</span><span class="apoio peq">Quem é você?</span></div></div>`;
+  const inst=!instalado()?`<button class="btn sec" data-a="ver-dica">${pedidoInstalar?"Instalar o Grimório no celular":"Instalar no celular"}</button>`:"";
+  const avIOS=ehIOS()&&!instalado()?`<div class="aviso verm">No iPhone, sem instalar, o Safari pode apagar os perfis se o Grimório ficar 7 dias sem ser aberto. Instale (botão abaixo) e mande o perfil para o mestre.</div>`:"";
+  if (!todos.length) return cab+avIOS+`<div class="vazio col"><span>Nenhum perfil neste aparelho.</span><span class="peq">Já tinha um? Carregue o arquivo que você exportou, ou cole o link do perfil.</span></div>
+   <div class="col"><button class="btn prin" data-a="novo">${ic("mais",18)} Novo perfil</button><button class="btn" data-a="importar">Importar perfil (arquivo)</button><button class="btn sec" data-a="ir" data-v="colar">Colar perfil copiado</button>${inst}</div>`;
+  return cab+avIOS+(mesa.length?`<div class="sc" style="margin-bottom:4px">Seus personagens</div>`:"")+(meus.length?`<div class="lista">${meus.map(linha).join("")}</div>`:`<div class="vazio">Nenhum personagem seu neste aparelho.</div>`)
+  +(mesa.length?`<div class="sp"></div><div class="sc">Perfis da mesa</div><div class="apoio peq" style="margin-bottom:4px">Personagens que os jogadores mandaram. São cópias: atualize pedindo que mandem de novo.</div><div class="lista">${mesa.map(linha).join("")}</div>`:"")
+  +`<div class="sp"></div><div class="col"><button class="btn prin" data-a="novo">${ic("mais",18)} Novo perfil</button>
+  <div class="lin"><button class="btn" data-a="importar">Importar perfil</button><button class="btn" data-a="exportar-todos">Exportar todos</button></div>
+  <button class="btn sec" data-a="ir" data-v="colar">Colar perfil copiado</button>${inst}</div>`;
+};
+
+T.colar=()=>topo("Colar perfil","o link ou o texto do perfil")+`<div class="col"><textarea data-a="colar-txt" rows="8" placeholder="Cole aqui o link do perfil (ou a mensagem inteira do WhatsApp)"></textarea>
+  <span class="apoio peq">No outro aparelho: Personagem → Copiar o perfil. Também serve a mensagem do "Enviar para o mestre": colada aqui, ela vai para os Perfis da mesa.</span></div>
   <div class="rodape"><button class="btn prin" data-a="colar-ok">Importar</button></div>`;
 
 // criação, passo 1: nome, classes, nível
@@ -331,7 +389,7 @@ T.painel=()=>{
   else { const cls=S.aba.split(":")[1], L=nivelDe(p,cls), mx=circuloMax(cls,L);
     corpo=`<div class="aviso">Consulta: todas as magias de ${cls} até o ${ord(mx)} círculo. Você só conjura as que estão em Preparadas. ${h(COMO_FUNCIONA[cls]?COMO_FUNCIONA[cls].troca:"")} <button class="mini-btn" data-a="ir" data-v="como">Como funciona</button></div>`
       + filtrar(p, MAGIAS.filter(m=>m.k.includes(cls)&&m.c<=mx).map(m=>({i:m.i,selo:cls,tipoSelo:"classe",dono:cls,linha:escolhidas(p,cls+":p").includes(m.i)||escolhidas(p,cls+":t").includes(m.i)?"preparada":""}))).map(o=>linhaMagia(p,o)).join(""); }
-  const exp = p.ver>(p.verExportada||0) && (Date.now()-(p.exportadoEm||p.criado)) > 7*DIAS;
+  const exp = !p.mesa && p.ver>(p.verExportada||0) && (Date.now()-(p.exportadoEm||p.criado)) > 7*DIAS;
   const nf=Object.keys(S.filtros).length;
   return `<div class="topo"><button class="bq sangue" data-a="voltar" aria-label="Trocar de perfil">${ic("perfil",22)}</button>
    <div class="tit"><h1>${h(p.nome||"Sem nome")}</h1><span class="apoio peq">${h(descClasses(p))}${p.especie?" · "+h(p.especieOpcao||p.especie):""}${p.antecedente?" · "+h(p.antecedente):""}</span><span class="ouro peq" style="font-weight:700">${cdsTexto(p)}</span></div>
@@ -341,6 +399,7 @@ T.painel=()=>{
   ${p.furia?`<div class="faixa"><span class="meio">Em Fúria</span><button class="mini-btn" data-a="furia-fim">Sair da Fúria</button></div>`:""}
   ${p.conc!=null&&MAGIAS[p.conc]?`<div class="faixa" style="border-color:var(--malva);color:var(--texto)"><span class="meio">Concentração: ${h(MAGIAS[p.conc].n)}</span><button class="mini-btn" data-a="conc-fim">Encerrar</button></div>`:""}
   ${S.aviso?`<div class="aviso verm">${h(S.aviso)}</div>`:""}
+  ${p.mesa?`<div class="aviso" style="border-color:var(--malva)">Perfil da mesa, recebido em ${dtc(p.mesa.recebido)}. É uma cópia: o que você mudar aqui não chega ao jogador e é trocado quando ele mandar de novo.</div>`:""}
   ${pe.length?`<div class="aviso"><b>Antes da aventura, faltam ${pe.reduce((s,x)=>s+x.n,0)} escolhas.</b> ${h(pe.slice(0,3).map(x=>x.txt).join(" · "))}${pe.length>3?"…":""}<div style="margin-top:8px"><button class="mini-btn" data-a="continuar">Continuar escolhendo</button></div></div>`:""}
   ${exp?`<div class="aviso">Faz mais de uma semana que você não exporta este perfil. <button class="mini-btn" data-a="exportar">Exportar agora</button></div>`:""}
   <div class="mold slots">
@@ -548,8 +607,9 @@ T.personagem=()=>{
   <div class="mold col"><div class="lin" style="align-items:center"><span style="flex:3">${h(p.especieOpcao||p.especie||"Espécie: —")} · ${h(p.antecedente||"Antecedente: —")}</span><button class="mini-btn" data-a="editar" data-v="c2" style="flex:1">Mudar</button></div></div>
   <div class="mold col"><div class="lin" style="align-items:center"><span style="flex:3">${Object.keys(NOMES_ATR).map(a=>`${a} ${p.atributos[a]}`).join(" · ")}<br><span class="ouro peq">${cdsTexto(p)}</span></span><button class="mini-btn" data-a="editar" data-v="c3" style="flex:1">Mudar</button></div></div>
   <div class="mold col"><span class="sc">Perguntas do personagem</span>${resp.map(r=>`<span class="peq">${r}</span>`).join("")||"<span class='apoio'>Nenhuma.</span>"}<button class="mini-btn" data-a="editar" data-v="c4">Rever respostas</button></div>
-  <button class="btn" data-a="exportar">Exportar perfil (arquivo)</button><button class="btn sec" data-a="copiar-perfil">Copiar o perfil como texto</button>
-  <span class="apoio peq">${p.exportadoEm?"Última exportação: "+new Date(p.exportadoEm).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"Nunca exportado."}</span>
+  ${p.mesa?`<div class="aviso" style="border-color:var(--malva)">Perfil da mesa, recebido em ${dtc(p.mesa.recebido)}.</div>`:`<button class="btn prin" data-a="enviar-mestre">Enviar para o mestre (WhatsApp)</button>${navigator.share?`<button class="btn sec" data-a="enviar-outro">Enviar para o mestre por outro app</button>`:""}`}
+  <button class="btn" data-a="exportar">Exportar perfil (arquivo)</button><button class="btn sec" data-a="copiar-perfil">Copiar o perfil (para outro aparelho)</button>
+  <span class="apoio peq">${p.exportadoEm?"Última vez que saiu do aparelho: "+dtc(p.exportadoEm):"Nunca saiu deste aparelho."}${p.mesa?"":" Mudou o personagem? Mande de novo para o mestre."}</span>
   <div class="sp"></div><button class="btn perigo" data-a="apagar-perfil">Apagar perfil</button></div>`;
 };
 
@@ -621,11 +681,19 @@ A.novo=()=>{
   if (r && r.r){ modal({tit:"Continuar o personagem que você estava criando?", txt:r.r.nome?`"${r.r.nome}" ficou pela metade.`:"Um personagem ficou pela metade.", botoes:[{t:"Continuar", cls:"prin", fn:()=>{ S.modal=null; S.r=r.r; S.sujo=true; S.pilha=[{tela:"perfis",params:{}}]; trocar(FLUXOS[r.tela]==="criar"?r.tela:"c1"); }},{t:"Começar do zero", cls:"", fn:()=>{ S.modal=null; apagarRascunho(); S.r=novoPerfil(); ir("c1"); }}], cancel:"Voltar"}); return; }
   S.r=novoPerfil(); S.sujo=false; ir("c1");
 };
-A.importar=()=>{ const i=document.createElement("input"); i.type="file"; i.accept=".json,application/json"; i.onchange=()=>{ if (i.files[0]) importarArquivo(i.files[0]); }; i.click(); };
+A.importar=()=>{
+  // sem filtro de tipo: no celular, o .json que veio pelo WhatsApp às vezes aparece como "documento" e ficaria apagado
+  let i=document.getElementById("arq-importar");
+  if (!i){ i=document.createElement("input"); i.type="file"; i.id="arq-importar"; i.style.display="none"; document.body.appendChild(i);
+    i.addEventListener("change",()=>{ const f=i.files&&i.files[0]; i.value=""; if (f) importarArquivo(f); }); }
+  i.click();
+};
 A["exportar-todos"]=()=>exportar(D.ordem);
 A.exportar=()=>exportar([S.pid]);
-A["copiar-perfil"]=async()=>{ const p=P(); try{ await navigator.clipboard.writeText(textoDoPerfil([p.id])); p.exportadoEm=Date.now(); p.verExportada=p.ver; salvar(p,{semVer:true}); S.msg="Perfil copiado. Cole numa mensagem para você mesmo ou para o mestre."; }catch(e){ S.msg="Não consegui copiar. Use Exportar perfil (arquivo)."; } render(); };
-A["colar-ok"]=()=>{ const t=(document.querySelector('[data-a="colar-txt"]')||{}).value||""; if (importarTexto(t.trim())) { if (!S.modal){ irPerfis(); } } };
+A["copiar-perfil"]=async()=>{ const p=P(); try{ await navigator.clipboard.writeText(linkDoPerfil(p,"perfil")); marcarExportado(p); S.msg="Link do perfil copiado. No outro aparelho: Grimório → Colar perfil copiado."; }catch(e){ S.msg="Não consegui copiar. Use Exportar perfil (arquivo)."; } render(); };
+A["enviar-mestre"]=()=>{ const p=P(); window.open("https://wa.me/?text="+encodeURIComponent(mensagemMestre(p)),"_blank"); marcarExportado(p); S.msg="No WhatsApp, escolha o mestre e envie."; render(); };
+A["enviar-outro"]=()=>{ const p=P(); navigator.share({title:"Grimório: "+(p.nome||""), text:mensagemMestre(p)}).then(()=>{ marcarExportado(p); render(); }).catch(()=>{}); };
+A["colar-ok"]=()=>{ const t=(document.querySelector('[data-a="colar-txt"]')||{}).value||""; if (importarTexto(t)) { if (!S.modal) irPerfis(); else { S.pilha=[]; S.pid=null; S.tela="perfis"; S.params={}; render(); } } };
 
 // criação
 function mexeu(){ S.sujo=true; if (!S.params.edicao) guardarRascunho(); }
@@ -811,5 +879,9 @@ A["apagar-perfil"]=()=>{ const p=P(); const nunca=p.ver>(p.verExportada||0);
 
 // ---------- início ----------
 carregar();
+if ("serviceWorker" in navigator && window.isSecureContext && location.protocol!=="file:"){ try{ navigator.serviceWorker.register("grimorio-sw.js",{scope:"./grimorio"}).catch(()=>{}); }catch(e){} }
+{ const m=RE_LINK.exec(LINK_DE_ENTRADA); if (m) setTimeout(()=>receber(m[1],m[2]),0);
+  // iPhone no Safari, primeira vez: mostra como instalar (uma vez só)
+  else if (ehIOS() && !instalado() && !D.dicaVista){ D.dicaVista=true; gravar(); setTimeout(()=>ir("dica"),0); } }
 
 render();
