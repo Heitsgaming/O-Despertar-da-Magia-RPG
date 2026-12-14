@@ -1,4 +1,4 @@
-// Grimório — telas e navegação (protótipo 3, 14/12/2026)
+// Grimório — telas e navegação (protótipo 4, 14/12/2026)
 "use strict";
 const CHAVE="grimorio.v1", CHAVE_RASC="grimorio.rascunho";
 let D = {perfis:{}, ordem:[], ultimaAbertura:0, dicaVista:false};
@@ -33,8 +33,27 @@ function b64url(t){ const b=new TextEncoder().encode(t); let x=""; for (let i=0;
 function deB64url(t){ t=t.replace(/-/g,"+").replace(/_/g,"/"); while (t.length%4) t+="="; const x=atob(t); const b=new Uint8Array(x.length); for (let i=0;i<x.length;i++) b[i]=x.charCodeAt(i); return new TextDecoder().decode(b); }
 const ENDERECO=()=>location.href.split("#")[0].split("?")[0];
 const RE_LINK=/#(mesa|perfil)=([A-Za-z0-9_-]+)/;
+// mesa (campanha) de cada perfil: escolhida ao criar, travada depois (só o mestre troca, com a senha)
+const nomeMesa=(id)=>id?((MESAS.find(m=>m.id===id)||{}).nome||id):"sem mesa";
+function sha256(t){ // SHA-256 sem depender do navegador (funciona também abrindo o arquivo do PC)
+  const K=[], H=[]; let n=2, c=0; const ehPrimo=(x)=>{ for(let i=2;i*i<=x;i++) if(x%i===0) return false; return true; };
+  const frac=(x)=>((x-Math.floor(x))*4294967296)|0;
+  while (c<64){ if (ehPrimo(n)){ if (c<8) H[c]=frac(Math.pow(n,1/2)); K[c]=frac(Math.pow(n,1/3)); c++; } n++; }
+  const b=new TextEncoder().encode(t), l=b.length, m=new Uint8Array(((l+9+63)>>6)<<6); m.set(b); m[l]=0x80;
+  const dv=new DataView(m.buffer); dv.setUint32(m.length-4, (l*8)>>>0); dv.setUint32(m.length-8, Math.floor(l/536870912));
+  const r=(x,y)=>(x>>>y)|(x<<(32-y)), W=new Array(64), h=H.slice();
+  for (let o=0;o<m.length;o+=64){
+    for (let i=0;i<16;i++) W[i]=dv.getUint32(o+i*4);
+    for (let i=16;i<64;i++){ const s0=r(W[i-15],7)^r(W[i-15],18)^(W[i-15]>>>3), s1=r(W[i-2],17)^r(W[i-2],19)^(W[i-2]>>>10); W[i]=(W[i-16]+s0+W[i-7]+s1)|0; }
+    let [a,bb,cc,d,e,f,g,hh]=h;
+    for (let i=0;i<64;i++){ const t1=(hh+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+W[i])|0, t2=((r(a,2)^r(a,13)^r(a,22))+((a&bb)^(a&cc)^(bb&cc)))|0;
+      hh=g; g=f; f=e; e=(d+t1)|0; d=cc; cc=bb; bb=a; a=(t1+t2)|0; }
+    h[0]=(h[0]+a)|0; h[1]=(h[1]+bb)|0; h[2]=(h[2]+cc)|0; h[3]=(h[3]+d)|0; h[4]=(h[4]+e)|0; h[5]=(h[5]+f)|0; h[6]=(h[6]+g)|0; h[7]=(h[7]+hh)|0;
+  }
+  return h.map(x=>(x>>>0).toString(16).padStart(8,"0")).join("");
+}
 function linkDoPerfil(p, tipo){ const c=clone(p); delete c.mesa; return ENDERECO()+"#"+tipo+"="+b64url(JSON.stringify({app:"Grimório", fmt:1, perfis:[c]})); }
-function mensagemMestre(p){ return `Grimório: ${p.nome||"Sem nome"} (${descClasses(p)})\nMestre, toque no link para guardar na sua mesa:\n${linkDoPerfil(p,"mesa")}`; }
+function mensagemMestre(p){ return `Grimório: ${p.nome||"Sem nome"} (${descClasses(p)}) · mesa ${nomeMesa(p.campanha)}\nMestre, toque no link para guardar na sua mesa:\n${linkDoPerfil(p,"mesa")}`; }
 let pedidoInstalar=null; window.addEventListener("beforeinstallprompt",(e)=>{ e.preventDefault(); pedidoInstalar=e; if (S.tela==="perfis") render(); });
 const instalado=()=>window.navigator.standalone===true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
 
@@ -167,7 +186,7 @@ function receberNaMesa(fila){
   const q=fila.shift(); delete q.mesa; const ex=D.perfis[q.id];
   const guardar=(x)=>{ x.mesa={recebido:Date.now(), alteradoJogador:q.alterado||0}; salvar(x,{semVer:true}); S.msg=`"${x.nome}" está nos Perfis da mesa.`; };
   const seguir=()=>{ S.modal=null; receberNaMesa(fila); };
-  if (!ex){ modal({tit:"Guardar na sua mesa?", txt:`${q.nome||"Sem nome"} · ${descClasses(q)}`, sub:"Fica em Perfis da mesa, separado dos seus personagens.",
+  if (!ex){ modal({tit:"Guardar na sua mesa?", txt:`${q.nome||"Sem nome"} · ${descClasses(q)} · ${nomeMesa(q.campanha)}`, sub:"Fica em Perfis da mesa, separado dos seus personagens.",
     botoes:[{t:"Guardar na mesa", cls:"prin", fn:()=>{ guardar(q); seguir(); }}], cancel:"Agora não"}); return; }
   if (!ex.mesa){ modal({tit:`"${q.nome}" é um perfil seu neste aparelho`, txt:"Ele foi criado ou importado como seu personagem.",
     botoes:[{t:"Guardar uma cópia na mesa", cls:"prin", fn:()=>{ const c=clone(q); c.id=uid(); guardar(c); seguir(); }}], cancel:"Agora não"}); return; }
@@ -234,20 +253,30 @@ ${ehIOS()?ios+and:and+ios}
 <p class="apoio peq">Os perfis ficam guardados no celular. Mesmo assim, mande para o mestre ou exporte de vez em quando (tela Personagem): se limpar os dados do navegador ou trocar de celular, é isso que salva você.</p></div>`;
 };
 
+function grupos(ps){ const ids=[...MESAS.map(m=>m.id)]; ps.forEach(p=>{ if (!ids.includes(p.campanha||"")) ids.push(p.campanha||""); }); return ids.map(id=>[id, ps.filter(p=>(p.campanha||"")===id)]).filter(g=>g[1].length); }
 T.perfis=()=>{
   const todos=D.ordem.map(id=>D.perfis[id]).filter(Boolean);
   const meus=todos.filter(p=>!p.mesa), mesa=todos.filter(p=>p.mesa);
-  const linha=(p)=>`<button class="row" data-a="abrir" data-id="${p.id}"><span class="lv">${nivelTotal(p)}</span><span class="meio"><span class="nome">${h(p.nome||"Sem nome")}</span><span class="tg"><span>${h(descClasses(p))}</span>${p.mesa?`<span>recebido ${dtc(p.mesa.recebido)}</span>`:""}</span></span></button>`;
+  const linha=(p)=>`<button class="row" data-a="abrir" data-id="${p.id}"><span class="lv">${nivelTotal(p)}</span><span class="meio"><span class="nome">${h(p.nome||"Sem nome")}</span><span class="tg"><span>${h(descClasses(p))}</span>${p.mesa?`<span>recebido ${dtc(p.mesa.recebido)}</span>`:`<span>${h(nomeMesa(p.campanha))}</span>`}</span></span></button>`;
   const cab=`<div class="topo"><div class="tit"><span class="logo">Grimório</span><span class="apoio peq">Quem é você?</span></div></div>`;
   const inst=!instalado()?`<button class="btn sec" data-a="ver-dica">${pedidoInstalar?"Instalar o Grimório no celular":"Instalar no celular"}</button>`:"";
   const avIOS=ehIOS()&&!instalado()?`<div class="aviso verm">No iPhone, sem instalar, o Safari pode apagar os perfis se o Grimório ficar 7 dias sem ser aberto. Instale (botão abaixo) e mande o perfil para o mestre.</div>`:"";
   if (!todos.length) return cab+avIOS+`<div class="vazio col"><span>Nenhum perfil neste aparelho.</span><span class="peq">Já tinha um? Carregue o arquivo que você exportou, ou cole o link do perfil.</span></div>
    <div class="col"><button class="btn prin" data-a="novo">${ic("mais",18)} Novo perfil</button><button class="btn" data-a="importar">Importar perfil (arquivo)</button><button class="btn sec" data-a="ir" data-v="colar">Colar perfil copiado</button>${inst}</div>`;
   return cab+avIOS+(mesa.length?`<div class="sc" style="margin-bottom:4px">Seus personagens</div>`:"")+(meus.length?`<div class="lista">${meus.map(linha).join("")}</div>`:`<div class="vazio">Nenhum personagem seu neste aparelho.</div>`)
-  +(mesa.length?`<div class="sp"></div><div class="sc">Perfis da mesa</div><div class="apoio peq" style="margin-bottom:4px">Personagens que os jogadores mandaram. São cópias: atualize pedindo que mandem de novo.</div><div class="lista">${mesa.map(linha).join("")}</div>`:"")
+  +(mesa.length?`<div class="sp"></div><div class="sc">Perfis da mesa</div><div class="apoio peq" style="margin-bottom:4px">Personagens que os jogadores mandaram. São cópias: atualize pedindo que mandem de novo.</div>${grupos(mesa).map(([id,ps])=>`<div class="ouro peq" style="margin:8px 0 2px;font-weight:700">${h(nomeMesa(id))}</div><div class="lista">${ps.map(linha).join("")}</div>`).join("")}`:"")
   +`<div class="sp"></div><div class="col"><button class="btn prin" data-a="novo">${ic("mais",18)} Novo perfil</button>
   <div class="lin"><button class="btn" data-a="importar">Importar perfil</button><button class="btn" data-a="exportar-todos">Exportar todos</button></div>
   <button class="btn sec" data-a="ir" data-v="colar">Colar perfil copiado</button>${inst}</div>`;
+};
+
+T.mesa=()=>{
+  const p=P(); if (!p) return T.perfis(); const trav=!!p.campanha, esc=S.params.esc||p.campanha||"";
+  return topo(trav?"Trocar a mesa":"Escolher a mesa", h(p.nome||""))+`<div class="col">
+  ${trav?`<div class="aviso">Hoje: <b>${h(nomeMesa(p.campanha))}</b>. Só o mestre troca a mesa de um perfil.</div>`:`<div class="aviso">Depois de escolhida, a mesa fica travada. Só o mestre troca.</div>`}
+  <div class="mold col"><span class="sc">Mesa</span><div class="grade">${MESAS.map(m=>`<button class="chip ${esc===m.id?"on":""}" data-a="mesa-esc" data-v="${m.id}">${h(m.nome)}</button>`).join("")}</div></div>
+  ${trav?`<div class="campo"><label>Senha do mestre</label><input type="password" data-a="mesa-senha" autocomplete="off"></div>`:""}
+  </div><div class="rodape"><button class="btn prin" data-a="mesa-ok">${trav?"Trocar a mesa":"Escolher esta mesa"}</button></div>`;
 };
 
 T.colar=()=>topo("Colar perfil","o link ou o texto do perfil")+`<div class="col"><textarea data-a="colar-txt" rows="8" placeholder="Cole aqui o link do perfil (ou a mensagem inteira do WhatsApp)"></textarea>
@@ -264,6 +293,7 @@ T.c1=()=>{
    <div class="lin" style="align-items:center"><span>Nível</span><button class="mini-btn" data-a="c-niv" data-ix="${ix}" data-d="-1" style="flex:none" ${ed?"disabled":""}>−</button><b style="flex:none;font-size:20px;min-width:30px;text-align:center">${c.nivel}</b><button class="mini-btn" data-a="c-niv" data-ix="${ix}" data-d="1" style="flex:none" ${ed?"disabled":""}>+</button></div>
    ${c.nivel>=3&&SUBCLASSES[c.cls]?`<div class="campo"><label>Subclasse</label><select data-a="c-sub" data-ix="${ix}"><option value="">Ainda não sei</option>${SUBCLASSES[c.cls].map(s=>`<option ${c.sub===s?"selected":""}>${s}</option>`).join("")}</select></div>`:""}</div>`;
   return topo(ed?"Nome e subclasse":"Novo perfil", ed?"":"Passo 1 de 4")+`<div class="col">
+  ${ed?"":`<div class="mold col"><span class="sc">Qual é a sua mesa?</span><div class="grade">${MESAS.map(m=>`<button class="chip ${r.campanha===m.id?"on":""}" data-a="c-mesa" data-v="${m.id}">${h(m.nome)}</button>`).join("")}</div><span class="apoio peq">Depois de criado, o perfil fica preso nesta mesa. Só o mestre troca.</span></div>`}
   <div class="campo"><label>Nome do personagem</label><input data-a="c-nome" value="${h(r.nome)}" placeholder="Ex.: Lyra" maxlength="40"></div>
   ${r.classes.map(blocoClasse).join("")}
   ${r.classes.length<2&&!ed?`<button class="btn sec" data-a="c-add">${ic("mais",16)} Adicionar outra classe (multiclasse)</button>`:""}
@@ -399,6 +429,7 @@ T.painel=()=>{
   ${p.furia?`<div class="faixa"><span class="meio">Em Fúria</span><button class="mini-btn" data-a="furia-fim">Sair da Fúria</button></div>`:""}
   ${p.conc!=null&&MAGIAS[p.conc]?`<div class="faixa" style="border-color:var(--malva);color:var(--texto)"><span class="meio">Concentração: ${h(MAGIAS[p.conc].n)}</span><button class="mini-btn" data-a="conc-fim">Encerrar</button></div>`:""}
   ${S.aviso?`<div class="aviso verm">${h(S.aviso)}</div>`:""}
+  ${!p.campanha?`<div class="aviso"><b>Escolha a mesa deste personagem.</b> <button class="mini-btn" data-a="ir" data-v="mesa">Escolher a mesa</button></div>`:""}
   ${p.mesa?`<div class="aviso" style="border-color:var(--malva)">Perfil da mesa, recebido em ${dtc(p.mesa.recebido)}. É uma cópia: o que você mudar aqui não chega ao jogador e é trocado quando ele mandar de novo.</div>`:""}
   ${pe.length?`<div class="aviso"><b>Antes da aventura, faltam ${pe.reduce((s,x)=>s+x.n,0)} escolhas.</b> ${h(pe.slice(0,3).map(x=>x.txt).join(" · "))}${pe.length>3?"…":""}<div style="margin-top:8px"><button class="mini-btn" data-a="continuar">Continuar escolhendo</button></div></div>`:""}
   ${exp?`<div class="aviso">Faz mais de uma semana que você não exporta este perfil. <button class="mini-btn" data-a="exportar">Exportar agora</button></div>`:""}
@@ -604,6 +635,7 @@ T.personagem=()=>{
   const p=P(); const resp=perguntas(p).map(q=>`${q.txt.replace(/\?.*$/,"?")} <b>${h(q.sub?(classeDe(p,q.cls)||{}).sub||"ainda não sei":q.tela?(p.resp[q.k]||[]).join(", ")||"faltam":(p.resp[q.k]&&p.resp[q.k]!=="?"?p.resp[q.k]:"ainda não sei"))}</b>`);
   return topo("Personagem", h(p.nome))+`<div class="col">
   <div class="mold col"><div class="lin" style="align-items:center"><span style="flex:3">${h(p.nome)}<br><span class="apoio peq">${h(descClasses(p))}</span></span><button class="mini-btn" data-a="editar" data-v="c1" style="flex:1">Mudar</button></div></div>
+  <div class="mold col"><div class="lin" style="align-items:center"><span style="flex:3">Mesa: <b>${h(nomeMesa(p.campanha))}</b>${p.campanha?`<br><span class="apoio peq">Travada. Só o mestre troca.</span>`:""}</span><button class="mini-btn" data-a="ir" data-v="mesa" style="flex:1">${p.campanha?"Trocar (mestre)":"Escolher"}</button></div></div>
   <div class="mold col"><div class="lin" style="align-items:center"><span style="flex:3">${h(p.especieOpcao||p.especie||"Espécie: —")} · ${h(p.antecedente||"Antecedente: —")}</span><button class="mini-btn" data-a="editar" data-v="c2" style="flex:1">Mudar</button></div></div>
   <div class="mold col"><div class="lin" style="align-items:center"><span style="flex:3">${Object.keys(NOMES_ATR).map(a=>`${a} ${p.atributos[a]}`).join(" · ")}<br><span class="ouro peq">${cdsTexto(p)}</span></span><button class="mini-btn" data-a="editar" data-v="c3" style="flex:1">Mudar</button></div></div>
   <div class="mold col"><span class="sc">Perguntas do personagem</span>${resp.map(r=>`<span class="peq">${r}</span>`).join("")||"<span class='apoio'>Nenhuma.</span>"}<button class="mini-btn" data-a="editar" data-v="c4">Rever respostas</button></div>
@@ -693,6 +725,13 @@ A.exportar=()=>exportar([S.pid]);
 A["copiar-perfil"]=async()=>{ const p=P(); try{ await navigator.clipboard.writeText(linkDoPerfil(p,"perfil")); marcarExportado(p); S.msg="Link do perfil copiado. No outro aparelho: Grimório → Colar perfil copiado."; }catch(e){ S.msg="Não consegui copiar. Use Exportar perfil (arquivo)."; } render(); };
 A["enviar-mestre"]=()=>{ const p=P(); window.open("https://wa.me/?text="+encodeURIComponent(mensagemMestre(p)),"_blank"); marcarExportado(p); S.msg="No WhatsApp, escolha o mestre e envie."; render(); };
 A["enviar-outro"]=()=>{ const p=P(); navigator.share({title:"Grimório: "+(p.nome||""), text:mensagemMestre(p)}).then(()=>{ marcarExportado(p); render(); }).catch(()=>{}); };
+A["mesa-esc"]=(el)=>{ const s=document.querySelector('[data-a="mesa-senha"]'), senha=s?s.value:""; S.params.esc=el.dataset.v; render(); const s2=document.querySelector('[data-a="mesa-senha"]'); if (s2) s2.value=senha; };
+A["mesa-ok"]=()=>{ const p=P(); if (!p) return; const esc=S.params.esc||p.campanha;
+  if (!esc){ S.msg="Escolha a mesa."; render(); return; }
+  if (p.campanha){ const s=(document.querySelector('[data-a="mesa-senha"]')||{}).value||"";
+    if (sha256("grimorio:"+s)!==SENHA_MESTRE){ S.msg="Senha do mestre errada."; render(); return; }
+    if (esc===p.campanha){ S.msg="A mesa continua a mesma."; render(); return; } }
+  p.campanha=esc; salvar(p); S.msg=`${p.nome||"Perfil"} agora é da mesa ${nomeMesa(esc)}.`; voltar(); };
 A["colar-ok"]=()=>{ const t=(document.querySelector('[data-a="colar-txt"]')||{}).value||""; if (importarTexto(t)) { if (!S.modal) irPerfis(); else { S.pilha=[]; S.pid=null; S.tela="perfis"; S.params={}; render(); } } };
 
 // criação
@@ -703,7 +742,8 @@ A["c-niv"]=(el)=>{ const c=S.r.classes[+el.dataset.ix]; const n=c.nivel+(+el.dat
 A["c-sub:ch"]=(el)=>{ S.r.classes[+el.dataset.ix].sub=el.value; mexeu(); };
 A["c-add"]=()=>{ if (nivelTotal(S.r)>=20) return; const livre=Object.keys(CLASSES).find(k=>!S.r.classes.some(c=>c.cls===k)); S.r.classes.push({cls:livre,sub:"",nivel:1}); mexeu(); render(); };
 A["c-tirar"]=(el)=>{ S.r.classes.splice(+el.dataset.ix,1); mexeu(); render(); };
-A["c1-ok"]=()=>{ if (!S.r.nome.trim()){ S.msg="Dê um nome ao personagem."; render(); return; } if (S.params.edicao) return salvarEdicao(); ir("c2",{}); };
+A["c-mesa"]=(el)=>{ S.r.campanha=el.dataset.v; mexeu(); render(); };
+A["c1-ok"]=()=>{ if (!S.params.edicao && !S.r.campanha){ S.msg="Escolha a sua mesa."; render(); return; } if (!S.r.nome.trim()){ S.msg="Dê um nome ao personagem."; render(); return; } if (S.params.edicao) return salvarEdicao(); ir("c2",{}); };
 A["c-esp:ch"]=(el)=>{ S.r.especie=el.value; S.r.especieOpcao=""; mexeu(); render(); };
 A["c-esp-txt:in"]=(el)=>{ S.r.especie=el.value||"__outra"; mexeu(); };
 A["c-espop"]=(el)=>{ S.r.especieOpcao=el.dataset.v; mexeu(); render(); };

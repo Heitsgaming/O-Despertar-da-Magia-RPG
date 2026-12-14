@@ -1,9 +1,9 @@
-// Grimório: guarda os arquivos do Grimório no celular para abrir sem internet (protótipo 3, 14/12/2026).
+// Grimório: guarda os arquivos do Grimório no celular para abrir sem internet (protótipo 4, 14/12/2026).
 // Só cuida do Grimório (grimorio.html e a pasta grimorio/); o resto do site passa direto.
 // Com internet, sempre busca a versão nova primeiro; sem internet, usa a guardada.
-const CAIXA = "grimorio-p3";
+const CAIXA = "grimorio-p4";
 const ARQUIVOS = [
-  "grimorio.html", "grimorio/estilo.css", "grimorio/base.js", "grimorio/dados.js", "grimorio/regras.js", "grimorio/app.js",
+  "grimorio.html", "grimorio/estilo.css", "grimorio/base.js", "grimorio/dados.js", "grimorio/regras.js", "grimorio/mesas.js", "grimorio/app.js",
   "grimorio/manifest.json", "grimorio/icone-180.png", "grimorio/icone-512.png",
   "grimorio/fontes/alegreya-sans-400.woff2", "grimorio/fontes/alegreya-sans-700.woff2",
   "grimorio/fontes/alegreya-sans-sc-700.woff2", "grimorio/fontes/jacquard-12-400.woff2"
