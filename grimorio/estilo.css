@@ -1,4 +1,4 @@
-/* Grimório — estilo (cores e fontes num lugar só: troca por campanha depois) */
+/* Grimório — estilo. Cores num lugar só: :root é o Trevas (Dark Fantasy); [data-tema] troca por mesa (Delta, neutro). */
 @font-face{font-family:"Alegreya Sans";src:url("fontes/alegreya-sans-400.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Alegreya Sans";src:url("fontes/alegreya-sans-700.woff2") format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:"Alegreya Sans SC";src:url("fontes/alegreya-sans-sc-700.woff2") format("woff2");font-weight:700;font-display:swap}
@@ -7,6 +7,24 @@
   --fundo:#171010; --fundo2:#0d0909; --borda:#443B3C; --linha:#2A1A1F; --texto:#F4F1EC; --apoio:#9A968C; --apagado:#737067;
   --sangue:#A33B3B; --malva:#936B6F; --musgo:#34594E; --ouro:#9D8344; --fogo:#B56A5A;
   --s-classe:#C9C5BC; --s-sub:#9D8344; --s-especie:#6f9c8e; --s-antec:#c39aa0; --s-talento:#B56A5A; --s-item:#7f93ad; --s-mutacao:#d07575;
+  --verm-texto:#e08a8a; --sel:#2a1414; --aviso-bg:#211717; --toast-bg:#241818; --veu:rgba(5,3,3,.78);
+  --quente:#c08850; --frio:#7f93ad;
+}
+/* neutro: telas sem personagem (Perfis), que mostram as duas mesas */
+[data-tema="neutro"]{
+  --fundo:#151519; --fundo2:#0c0c0f; --borda:#3c3c45; --linha:#25252c; --texto:#f2f0ed; --apoio:#a09fa8; --apagado:#72717a;
+  --sangue:#4f5b78; --malva:#857a90; --musgo:#3d5a5a; --ouro:#b8a06a; --fogo:#b07a64;
+  --verm-texto:#e08a8a; --sel:#22283a; --aviso-bg:#1b1b22; --toast-bg:#1d1d25; --veu:rgba(4,4,6,.78);
+  --quente:#b8a06a; --frio:#8a9bb8;
+}
+/* Delta: pôr do sol de batalha (mesa EletroRPG) — direcao-de-arte-grimorio-delta_v3: caixas de areia sobre a água do rio, sol nos destaques, os três povos */
+[data-tema="delta"]{
+  --fundo:#251b13; --fundo2:#0a1220; --agua:#0d1726; --borda:#5c4630; --linha:#33261a; --texto:#f7ecdb; --apoio:#cdb594; --apagado:#8c775c;
+  --sangue:#c8642a; --malva:#4fb3c2; --musgo:#3e5a6e; --ouro:#e8b04e; --fogo:#d9774f; --mar:#4fb3c2;
+  --s-classe:#e8d9c6; --s-sub:#e8b04e; --s-especie:#7fb0a8; --s-antec:#c99ab5; --s-talento:#d9774f; --s-item:#8aa0c8; --s-mutacao:#e07a6a;
+  --verm-texto:#e0643f; --sel:#3a2717; --aviso-bg:#2a1f15; --toast-bg:#2e2217; --veu:rgba(6,10,18,.8);
+  --helenicos:#b9904c; --hamil:#6f9a4e; --tritoes:#4fb3c2;
+  --quente:#e8b04e; --frio:#4fb3c2;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--fundo2);color:var(--texto);font-family:"Alegreya Sans",system-ui,sans-serif;font-size:16px;line-height:1.35;-webkit-text-size-adjust:100%}
@@ -28,7 +46,7 @@ input[type=number]{width:72px;text-align:center}
 .bq.sangue{color:var(--sangue)} .bq.ouro{color:var(--ouro)}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 14px;border:2px solid var(--borda);font-family:"Alegreya Sans SC",sans-serif;font-weight:700;font-size:17px;width:100%;text-align:center}
 .btn.prin{background:var(--sangue);border-color:var(--sangue);color:var(--texto)}
-.btn.perigo{border-color:var(--sangue);color:#e08a8a}
+.btn.perigo{border-color:var(--sangue);color:var(--verm-texto)}
 .btn.sec{color:var(--apoio)}
 .btn[disabled],.btn.off{opacity:.45;pointer-events:none}
 .lin{display:flex;gap:8px}.lin>*{flex:1}
@@ -44,7 +62,7 @@ input[type=number]{width:72px;text-align:center}
 .og{display:inline-flex;align-items:center;font-size:12px;line-height:1.2;border:1px solid;padding:1px 5px;font-family:"Alegreya Sans SC",sans-serif;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:36px;padding:4px 10px;border:2px solid var(--borda);font-size:15px}
-.chip.on{border-color:var(--sangue);background:#2a1414}
+.chip.on{border-color:var(--sangue);background:var(--sel)}
 .abas{display:flex;gap:0;border-bottom:2px solid var(--borda);margin:10px 0 4px;overflow-x:auto}
 .aba{padding:10px 12px;font-family:"Alegreya Sans SC",sans-serif;font-weight:700;color:var(--apoio);white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px}
 .aba.on{color:var(--texto);border-bottom-color:var(--sangue)}
@@ -57,7 +75,7 @@ input[type=number]{width:72px;text-align:center}
 .q.gasto{background:transparent;border:3px solid var(--borda);box-shadow:none}
 .q.pacto{background:var(--malva)} .q.pacto.gasto{background:transparent}
 .q.criado{background:transparent;border:3px dashed var(--ouro);box-shadow:none}
-.aviso{border-left:4px solid var(--ouro);padding:8px 10px;background:#211717;font-size:15px}
+.aviso{border-left:4px solid var(--ouro);padding:8px 10px;background:var(--aviso-bg);font-size:15px}
 .aviso.verm{border-left-color:var(--sangue)}
 .faixa{display:flex;align-items:center;gap:8px;padding:8px 10px;border:2px solid var(--ouro);color:var(--ouro);font-weight:700}
 .faixa .meio{flex:1}
@@ -72,12 +90,12 @@ input[type=number]{width:72px;text-align:center}
 .check{width:26px;height:26px;border:2px solid var(--borda);flex:none;display:flex;align-items:center;justify-content:center}
 .check.on{background:var(--sangue);border-color:var(--sangue)}
 .rodape{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--fundo) 30%);display:flex;flex-direction:column;gap:8px;z-index:5}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100% - 28px);max-width:452px;background:#241818;border:2px solid var(--ouro);padding:8px 10px;display:flex;align-items:center;gap:10px;z-index:20}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100% - 28px);max-width:452px;background:var(--toast-bg);border:2px solid var(--ouro);padding:8px 10px;display:flex;align-items:center;gap:10px;z-index:20}
 .toast .meio{flex:1;font-size:15px}
-.veu{position:fixed;inset:0;background:rgba(5,3,3,.78);display:flex;align-items:flex-end;justify-content:center;z-index:30}
+.veu{position:fixed;inset:0;background:var(--veu);display:flex;align-items:flex-end;justify-content:center;z-index:30}
 .janela{width:100%;max-width:480px;background:var(--fundo);border-top:3px solid var(--sangue);padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:88vh;overflow:auto}
 .janela h2{font-family:"Alegreya Sans SC",sans-serif;margin:0;font-size:21px}
-.enfase{font-family:"Alegreya Sans SC",sans-serif;font-size:22px;color:#e08a8a;line-height:1.2}
+.enfase{font-family:"Alegreya Sans SC",sans-serif;font-size:22px;color:var(--verm-texto);line-height:1.2}
 .ficha{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:15px}
 .ficha b{color:var(--apoio);font-weight:400}
 .rolar{font-size:22px;font-weight:700}
@@ -91,3 +109,17 @@ h3{font-family:"Alegreya Sans SC",sans-serif;font-size:17px;margin:14px 0 6px;co
 .resumo ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
 .resumo li{font-size:16px}
 .como div{line-height:1.4}
+
+/* marca da mesa (Perfis) e escolha da mesa */
+.marca::before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;background:var(--cor-mesa,var(--apagado));vertical-align:1px}
+.chip-mesa{border-left-width:8px}
+.horizonte{display:none}
+/* Delta: horizonte; caixas de areia com a faixa dos três povos (Helênicos bronze, Hamil palmeira, Tritões ciano); divisória = dois braços de rio que se encontram no Δ */
+[data-tema="delta"] .horizonte{display:block;margin:calc(-14px - env(safe-area-inset-top)) -14px 10px;aspect-ratio:120/30;background:url("delta-horizonte.png") center/100% 100% no-repeat;image-rendering:pixelated;border-bottom:3px solid var(--linha)}
+[data-tema="delta"] #app{background:var(--agua)}
+[data-tema="delta"] .rodape{background:linear-gradient(transparent,var(--agua) 30%)}
+[data-tema="delta"] .mold{position:relative;border-top:0;padding:20px 14px 30px;background:linear-gradient(90deg,var(--helenicos) 0 32%,transparent 32% 34%,var(--hamil) 34% 66%,transparent 66% 68%,var(--tritoes) 68%) top/100% 4px no-repeat,var(--fundo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 5' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='1' height='1' fill='%23332519'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%232f2217'/%3E%3C/svg%3E") 0 0/14px 10px}
+[data-tema="delta"] .mold::after{content:"";position:absolute;left:50%;bottom:11px;width:120px;margin-left:-60px;height:8px;image-rendering:pixelated;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 4' shape-rendering='crispEdges'%3E%3Crect x='0' y='2' width='24' height='1' fill='%23b9904c' opacity='.6'/%3E%3Crect x='36' y='2' width='24' height='1' fill='%234fb3c2' opacity='.6'/%3E%3Crect x='29' y='0' width='2' height='1' fill='%236f9a4e'/%3E%3Crect x='28' y='1' width='4' height='1' fill='%236f9a4e'/%3E%3Crect x='27' y='2' width='6' height='1' fill='%236f9a4e'/%3E%3Crect x='26' y='3' width='8' height='1' fill='%236f9a4e'/%3E%3C/svg%3E") center/120px 8px no-repeat}
+[data-tema="delta"] .btn.prin{color:#1a0f08}
+[data-tema="delta"] .abas{border-bottom-color:var(--borda)}
+[data-tema="delta"] .q:not(.gasto):not(.criado):not(.pacto){box-shadow:inset 0 0 0 3px var(--fundo2),inset 0 -6px 0 0 #e8c9a8}

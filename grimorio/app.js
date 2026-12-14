@@ -1,4 +1,4 @@
-// Grimório — telas e navegação (protótipo 4, 14/12/2026)
+// Grimório — telas e navegação (protótipo 6, 14/12/2026)
 "use strict";
 const CHAVE="grimorio.v1", CHAVE_RASC="grimorio.rascunho";
 let D = {perfis:{}, ordem:[], ultimaAbertura:0, dicaVista:false};
@@ -34,6 +34,7 @@ function deB64url(t){ t=t.replace(/-/g,"+").replace(/_/g,"/"); while (t.length%4
 const ENDERECO=()=>location.href.split("#")[0].split("?")[0];
 const RE_LINK=/#(mesa|perfil)=([A-Za-z0-9_-]+)/;
 // mesa (campanha) de cada perfil: escolhida ao criar, travada depois (só o mestre troca, com a senha)
+const corMesa=(id)=>((MESAS.find(m=>m.id===id)||{}).cor||"");
 const nomeMesa=(id)=>id?((MESAS.find(m=>m.id===id)||{}).nome||id):"sem mesa";
 function sha256(t){ // SHA-256 sem depender do navegador (funciona também abrindo o arquivo do PC)
   const K=[], H=[]; let n=2, c=0; const ehPrimo=(x)=>{ for(let i=2;i*i<=x;i++) if(x%i===0) return false; return true; };
@@ -257,7 +258,7 @@ function grupos(ps){ const ids=[...MESAS.map(m=>m.id)]; ps.forEach(p=>{ if (!ids
 T.perfis=()=>{
   const todos=D.ordem.map(id=>D.perfis[id]).filter(Boolean);
   const meus=todos.filter(p=>!p.mesa), mesa=todos.filter(p=>p.mesa);
-  const linha=(p)=>`<button class="row" data-a="abrir" data-id="${p.id}"><span class="lv">${nivelTotal(p)}</span><span class="meio"><span class="nome">${h(p.nome||"Sem nome")}</span><span class="tg"><span>${h(descClasses(p))}</span>${p.mesa?`<span>recebido ${dtc(p.mesa.recebido)}</span>`:`<span>${h(nomeMesa(p.campanha))}</span>`}</span></span></button>`;
+  const linha=(p)=>`<button class="row" data-a="abrir" data-id="${p.id}"><span class="lv">${nivelTotal(p)}</span><span class="meio"><span class="nome">${h(p.nome||"Sem nome")}</span><span class="tg"><span>${h(descClasses(p))}</span>${p.mesa?`<span>recebido ${dtc(p.mesa.recebido)}</span>`:`<span class="marca" style="--cor-mesa:${corMesa(p.campanha)||"var(--apagado)"}">${h(nomeMesa(p.campanha))}</span>`}</span></span></button>`;
   const cab=`<div class="topo"><div class="tit"><span class="logo">Grimório</span><span class="apoio peq">Quem é você?</span></div></div>`;
   const inst=!instalado()?`<button class="btn sec" data-a="ver-dica">${pedidoInstalar?"Instalar o Grimório no celular":"Instalar no celular"}</button>`:"";
   const avIOS=ehIOS()&&!instalado()?`<div class="aviso verm">No iPhone, sem instalar, o Safari pode apagar os perfis se o Grimório ficar 7 dias sem ser aberto. Instale (botão abaixo) e mande o perfil para o mestre.</div>`:"";
@@ -293,7 +294,7 @@ T.c1=()=>{
    <div class="lin" style="align-items:center"><span>Nível</span><button class="mini-btn" data-a="c-niv" data-ix="${ix}" data-d="-1" style="flex:none" ${ed?"disabled":""}>−</button><b style="flex:none;font-size:20px;min-width:30px;text-align:center">${c.nivel}</b><button class="mini-btn" data-a="c-niv" data-ix="${ix}" data-d="1" style="flex:none" ${ed?"disabled":""}>+</button></div>
    ${c.nivel>=3&&SUBCLASSES[c.cls]?`<div class="campo"><label>Subclasse</label><select data-a="c-sub" data-ix="${ix}"><option value="">Ainda não sei</option>${SUBCLASSES[c.cls].map(s=>`<option ${c.sub===s?"selected":""}>${s}</option>`).join("")}</select></div>`:""}</div>`;
   return topo(ed?"Nome e subclasse":"Novo perfil", ed?"":"Passo 1 de 4")+`<div class="col">
-  ${ed?"":`<div class="mold col"><span class="sc">Qual é a sua mesa?</span><div class="grade">${MESAS.map(m=>`<button class="chip ${r.campanha===m.id?"on":""}" data-a="c-mesa" data-v="${m.id}">${h(m.nome)}</button>`).join("")}</div><span class="apoio peq">Depois de criado, o perfil fica preso nesta mesa. Só o mestre troca.</span></div>`}
+  ${ed?"":`<div class="mold col"><span class="sc">Qual é a sua mesa?</span><div class="grade">${MESAS.map(m=>`<button class="chip chip-mesa ${r.campanha===m.id?"on":""}" style="border-left-color:${m.cor||"var(--borda)"}" data-a="c-mesa" data-v="${m.id}">${h(m.nome)}</button>`).join("")}</div><span class="apoio peq">Depois de criado, o perfil fica preso nesta mesa. Só o mestre troca.</span></div>`}
   <div class="campo"><label>Nome do personagem</label><input data-a="c-nome" value="${h(r.nome)}" placeholder="Ex.: Lyra" maxlength="40"></div>
   ${r.classes.map(blocoClasse).join("")}
   ${r.classes.length<2&&!ed?`<button class="btn sec" data-a="c-add">${ic("mais",16)} Adicionar outra classe (multiclasse)</button>`:""}
@@ -421,7 +422,7 @@ T.painel=()=>{
       + filtrar(p, MAGIAS.filter(m=>m.k.includes(cls)&&m.c<=mx).map(m=>({i:m.i,selo:cls,tipoSelo:"classe",dono:cls,linha:escolhidas(p,cls+":p").includes(m.i)||escolhidas(p,cls+":t").includes(m.i)?"preparada":""}))).map(o=>linhaMagia(p,o)).join(""); }
   const exp = !p.mesa && p.ver>(p.verExportada||0) && (Date.now()-(p.exportadoEm||p.criado)) > 7*DIAS;
   const nf=Object.keys(S.filtros).length;
-  return `<div class="topo"><button class="bq sangue" data-a="voltar" aria-label="Trocar de perfil">${ic("perfil",22)}</button>
+  return `<div class="horizonte" role="img" aria-label="Grimório: pôr do sol sobre o delta"></div><div class="topo"><button class="bq sangue" data-a="voltar" aria-label="Trocar de perfil">${ic("perfil",22)}</button>
    <div class="tit"><h1>${h(p.nome||"Sem nome")}</h1><span class="apoio peq">${h(descClasses(p))}${p.especie?" · "+h(p.especieOpcao||p.especie):""}${p.antecedente?" · "+h(p.antecedente):""}</span><span class="ouro peq" style="font-weight:700">${cdsTexto(p)}</span></div>
    <button class="bq ouro" data-a="subir" aria-label="Subir de nível">${ic("subir",20)}</button></div>
   <div class="col">
@@ -658,11 +659,21 @@ function htmlToast(){
   return "";
 }
 
+// ---------- tema: cada mesa tem o seu visual; telas sem personagem ficam neutras ----------
+function temaAtual(){
+  if (["perfis","colar","dica"].includes(S.tela)) return "neutro";
+  const p=(FLUXOS[S.tela]==="criar" && S.r) ? S.r : P();
+  if (!p) return "neutro";
+  const m=MESAS.find(m=>m.id===p.campanha);
+  return (m&&m.tema)||"trevas";
+}
+
 // ---------- render ----------
 function render(){
   const app=document.getElementById("app");
   if (S.falha){ app.innerHTML=`<div class="falha"><h2 class="sc">Algo deu errado</h2><p>O Grimório encontrou um erro que não esperava. Seus perfis continuam guardados. Para garantir, exporte agora.</p>
     <button class="btn prin" data-a="falha-exp">Exportar todos os perfis</button><button class="btn" data-a="falha-copiar">Copiar o erro</button><button class="btn sec" data-a="falha-ok">Tentar continuar</button><pre>${h(S.falha)}</pre></div>`; return; }
+  document.documentElement.dataset.tema=temaAtual();
   const fn=T[S.tela]||T.perfis;
   app.innerHTML = fn() + htmlModal() + htmlToast();
   const chave=S.tela+"|"+(S.modal?1:0); if (chave!==S.ultimaChave){ S.renderEm=performance.now(); S.ultimaChave=chave; } S.travado=false;
