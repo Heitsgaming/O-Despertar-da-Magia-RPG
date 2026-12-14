@@ -1,0 +1,93 @@
+/* Grimório — estilo (cores e fontes num lugar só: troca por campanha depois) */
+@font-face{font-family:"Alegreya Sans";src:url("fontes/alegreya-sans-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Alegreya Sans";src:url("fontes/alegreya-sans-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Alegreya Sans SC";src:url("fontes/alegreya-sans-sc-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Jacquard 12";src:url("fontes/jacquard-12-400.woff2") format("woff2");font-display:swap}
+:root{
+  --fundo:#171010; --fundo2:#0d0909; --borda:#443B3C; --linha:#2A1A1F; --texto:#F4F1EC; --apoio:#9A968C; --apagado:#737067;
+  --sangue:#A33B3B; --malva:#936B6F; --musgo:#34594E; --ouro:#9D8344; --fogo:#B56A5A;
+  --s-classe:#C9C5BC; --s-sub:#9D8344; --s-especie:#6f9c8e; --s-antec:#c39aa0; --s-talento:#B56A5A; --s-item:#7f93ad; --s-mutacao:#d07575;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fundo2);color:var(--texto);font-family:"Alegreya Sans",system-ui,sans-serif;font-size:16px;line-height:1.35;-webkit-text-size-adjust:100%}
+body{min-height:100vh;display:flex;justify-content:center}
+#app{width:100%;max-width:480px;min-height:100vh;background:var(--fundo);padding:14px 14px 190px;position:relative}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--texto);background:var(--fundo2);border:2px solid var(--borda);padding:9px 10px;min-height:44px;width:100%;border-radius:0}
+textarea{min-height:80px}
+input[type=number]{width:72px;text-align:center}
+.sc{font-family:"Alegreya Sans SC",sans-serif;font-weight:700;letter-spacing:.3px}
+.pix{font-family:"Jacquard 12",serif;font-weight:400}
+.apoio{color:var(--apoio)} .apagado{color:var(--apagado)} .ouro{color:var(--ouro)} .sangue{color:var(--sangue)}
+.peq{font-size:14px} .mini{font-size:13px}
+.mold{border:2px solid var(--borda);box-shadow:inset 0 0 0 2px var(--fundo),inset 0 0 0 3px var(--linha);clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));padding:12px}
+.topo{display:flex;align-items:center;gap:10px;margin-bottom:12px;min-height:44px}
+.topo .tit{flex:1;display:flex;flex-direction:column}
+.topo h1{font-family:"Alegreya Sans SC",sans-serif;font-size:22px;margin:0;line-height:1.1}
+.bq{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--borda)}
+.bq.sangue{color:var(--sangue)} .bq.ouro{color:var(--ouro)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 14px;border:2px solid var(--borda);font-family:"Alegreya Sans SC",sans-serif;font-weight:700;font-size:17px;width:100%;text-align:center}
+.btn.prin{background:var(--sangue);border-color:var(--sangue);color:var(--texto)}
+.btn.perigo{border-color:var(--sangue);color:#e08a8a}
+.btn.sec{color:var(--apoio)}
+.btn[disabled],.btn.off{opacity:.45;pointer-events:none}
+.lin{display:flex;gap:8px}.lin>*{flex:1}
+.col{display:flex;flex-direction:column;gap:10px}
+.sp{height:12px}
+.lista{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--linha);min-height:48px;width:100%;text-align:left}
+.row .meio{flex:1;display:flex;flex-direction:column;min-width:0}
+.row .nome{font-weight:700}
+.row.apag .nome,.row.apag .lv{color:var(--apagado)}
+.lv{width:32px;height:32px;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--borda);font-family:"Alegreya Sans SC",sans-serif;font-weight:700;font-size:15px}
+.tg{display:flex;flex-wrap:wrap;gap:4px 8px;color:var(--apoio);font-size:13px;align-items:center}
+.og{display:inline-flex;align-items:center;font-size:12px;line-height:1.2;border:1px solid;padding:1px 5px;font-family:"Alegreya Sans SC",sans-serif;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:4px 10px;border:2px solid var(--borda);font-size:15px}
+.chip.on{border-color:var(--sangue);background:#2a1414}
+.abas{display:flex;gap:0;border-bottom:2px solid var(--borda);margin:10px 0 4px;overflow-x:auto}
+.aba{padding:10px 12px;font-family:"Alegreya Sans SC",sans-serif;font-weight:700;color:var(--apoio);white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px}
+.aba.on{color:var(--texto);border-bottom-color:var(--sangue)}
+.slots{display:flex;flex-direction:column;gap:12px;padding:14px}
+.slotl{display:flex;align-items:center;gap:10px;font-size:16px;flex-wrap:wrap;text-align:left}
+.slotl .rot{width:74px;font-family:"Alegreya Sans SC",sans-serif;font-weight:700;font-size:17px;color:var(--texto)}
+.slotl .cnt{font-weight:700;font-size:18px;margin-left:auto}
+.slotl .nota{width:100%;padding-left:84px;color:var(--apoio);font-size:14px;margin-top:-4px}
+.q{width:30px;height:30px;background:var(--texto);flex:none;box-shadow:inset 0 0 0 3px var(--fundo2)}
+.q.gasto{background:transparent;border:3px solid var(--borda);box-shadow:none}
+.q.pacto{background:var(--malva)} .q.pacto.gasto{background:transparent}
+.q.criado{background:transparent;border:3px dashed var(--ouro);box-shadow:none}
+.aviso{border-left:4px solid var(--ouro);padding:8px 10px;background:#211717;font-size:15px}
+.aviso.verm{border-left-color:var(--sangue)}
+.faixa{display:flex;align-items:center;gap:8px;padding:8px 10px;border:2px solid var(--ouro);color:var(--ouro);font-weight:700}
+.faixa .meio{flex:1}
+.mini-btn{min-height:36px;padding:4px 10px;border:2px solid var(--borda);font-family:"Alegreya Sans SC",sans-serif;font-weight:700;font-size:14px;color:var(--texto)}
+.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grade .chip{text-align:center}
+.campo{display:flex;flex-direction:column;gap:4px}
+.campo label{font-size:14px;color:var(--apoio)}
+.passos{display:flex;gap:4px;margin:4px 0 10px}
+.passos i{flex:1;height:4px;background:var(--linha)}
+.passos i.on{background:var(--sangue)} .passos i.feito{background:var(--ouro)}
+.check{width:26px;height:26px;border:2px solid var(--borda);flex:none;display:flex;align-items:center;justify-content:center}
+.check.on{background:var(--sangue);border-color:var(--sangue)}
+.rodape{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--fundo) 30%);display:flex;flex-direction:column;gap:8px;z-index:5}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100% - 28px);max-width:452px;background:#241818;border:2px solid var(--ouro);padding:8px 10px;display:flex;align-items:center;gap:10px;z-index:20}
+.toast .meio{flex:1;font-size:15px}
+.veu{position:fixed;inset:0;background:rgba(5,3,3,.78);display:flex;align-items:flex-end;justify-content:center;z-index:30}
+.janela{width:100%;max-width:480px;background:var(--fundo);border-top:3px solid var(--sangue);padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:88vh;overflow:auto}
+.janela h2{font-family:"Alegreya Sans SC",sans-serif;margin:0;font-size:21px}
+.enfase{font-family:"Alegreya Sans SC",sans-serif;font-size:22px;color:#e08a8a;line-height:1.2}
+.ficha{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:15px}
+.ficha b{color:var(--apoio);font-weight:400}
+.rolar{font-size:22px;font-weight:700}
+.logo{font-family:"Jacquard 12",serif;font-size:44px;line-height:1;color:var(--texto)}
+.vazio{text-align:center;padding:30px 10px;color:var(--apoio)}
+h3{font-family:"Alegreya Sans SC",sans-serif;font-size:17px;margin:14px 0 6px;color:var(--apoio)}
+.selo-classe{color:var(--s-classe)} .selo-sub{color:var(--s-sub)} .selo-especie{color:var(--s-especie)} .selo-antec{color:var(--s-antec)} .selo-talento{color:var(--s-talento)} .selo-item{color:var(--s-item)} .selo-mutacao{color:var(--s-mutacao)}
+.falha{position:fixed;inset:0;background:var(--fundo);z-index:50;padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.falha pre{white-space:pre-wrap;font-size:13px;color:var(--apoio);border:1px solid var(--borda);padding:8px}
+.resumo p{margin:0 0 6px;font-size:17px}
+.resumo ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.resumo li{font-size:16px}
+.como div{line-height:1.4}
